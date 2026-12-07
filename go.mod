@@ -9,7 +9,7 @@ require (
 	github.com/atotto/clipboard v0.1.4
 	github.com/charmbracelet/colorprofile v0.4.3
 	github.com/charmbracelet/x/ansi v0.12.0
-	github.com/coder/websocket v1.8.15
+	github.com/coder/websocket v1.8.16
 	github.com/google/jsonschema-go v0.4.3
 	github.com/jpillora/chisel v1.13.0
 	github.com/knadh/koanf/parsers/yaml v1.1.1
