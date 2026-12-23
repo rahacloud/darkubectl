@@ -1,0 +1,36 @@
+name: Publish to the AUR
+
+# Repeats only the AUR step of a release, for when GoReleaser published the
+# GitHub release but could not push to the AUR (an expired key, an AUR outage).
+# A new run of the Release workflow would build and upload the assets again.
+# It changes the version and the checksums only: a release that changes the
+# `aurs` or `aur_sources` block of .goreleaser.yaml must go through GoReleaser.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Published version without the v, for example 0.17.0"
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  aur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      VERSION: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - name: Set up SSH for the AUR
+        env:
+          AUR_KEY: ${{ secrets.AUR_KEY }}
+        run: |
+          install -d -m 700 ~/.ssh
+          (umask 077 && printf '%s\n' "$AUR_KEY" > ~/.ssh/aur)
+          echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' > ~/.ssh/known_hosts
+          printf 'Host aur.archlinux.org\n  User aur\n  IdentityFile ~/.ssh/aur\n  IdentitiesOnly yes\n' > ~/.ssh/config
+      - run: .github/aur-publish.sh "$VERSION"
