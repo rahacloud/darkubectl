@@ -19,7 +19,7 @@ require (
 	github.com/knadh/koanf/v2 v2.4.1
 	github.com/modelcontextprotocol/go-sdk v1.9.1
 	github.com/muesli/cancelreader v0.2.2
-	github.com/urfave/cli/v3 v3.15.2
+	github.com/urfave/cli/v3 v3.16.0
 	github.com/zalando/go-keyring v0.2.9
 	golang.org/x/sys v0.51.0
 	golang.org/x/term v0.49.0
