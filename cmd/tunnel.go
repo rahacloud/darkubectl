@@ -47,7 +47,8 @@ import (
 // directly — which is fine, because `command` is split on whitespace while
 // `args` is not (see cmd/appargs.go), so the whole invocation goes in `command`.
 // And secret envs are write-only: the API never reads a value back, so the
-// credential is stored in the 0600 config file at creation or it is lost.
+// credential is stored in the config (or its secret store) at creation or it
+// is lost.
 
 const (
 	// The Docker Hub tags carry no "v" — `jpillora/chisel:v1.12.1` is a manifest
@@ -136,7 +137,7 @@ func newTunnelUpCommand() *cli.Command {
 		Name:  "up",
 		Usage: "Create the chisel server app that backs the tunnel",
 		Description: "Mints a credential, creates the app, and gives it a hostname. The credential\n" +
-			"is printed once and saved to the config file — the API stores secret envs\n" +
+			"is printed once and saved with your other credentials — the API stores secret envs\n" +
 			"write-only, so it cannot be recovered afterwards.",
 		Flags: []cli.Flag{
 			&cli.StringFlag{Name: flagNamespace, Usage: "namespace (project) to create the tunnel in", Required: true},
@@ -222,7 +223,7 @@ func tunnelUpAction(ctx context.Context, cmd *cli.Command) error {
 		return err
 	}
 
-	fmt.Fprintf(os.Stdout, "\ncredential: %s   (saved to the config file; the API cannot return it again)\n", auth)
+	fmt.Fprintf(os.Stdout, "\ncredential: %s   (saved to %s; the API cannot return it again)\n", auth, cfg.SecretLocation())
 	fmt.Fprintf(os.Stdout, "next:       darkubectl tunnel connect --name %s LOCALPORT:REMOTEHOST:REMOTEPORT\n", name)
 	// The line worth copying: it names the hostname and the credential, so it
 	// works for someone with neither a login nor this tool's config file. The

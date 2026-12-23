@@ -1,11 +1,14 @@
 package cmd
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"os"
+	"strings"
 
+	"github.com/rahacloud/darkubectl/internal/secretstore"
 	"github.com/urfave/cli/v3"
 )
 
@@ -40,6 +43,19 @@ func newConfigCommand() *cli.Command {
 				ArgsUsage: "NAME",
 				Action:    configAddTenantAction,
 			},
+			{
+				Name:      "use-store",
+				Usage:     "Select where the credentials are kept, and move them there",
+				ArgsUsage: strings.Join(secretstore.Names(), "|"),
+				Description: "file     the config file, as plain text with mode 0600 (the default)\n" +
+					"keyring  the macOS Keychain, the Secret Service of a Linux desktop, or the\n" +
+					"         Windows Credential Manager\n" +
+					"kernel   the user keyring of the Linux kernel, for a server without a desktop;\n" +
+					"         it is only in memory, so log in again after a reboot\n\n" +
+					"This moves the API key, the refresh token and the tunnel credentials. The other\n" +
+					"settings stay in the config file.",
+				Action: configUseStoreAction,
+			},
 		},
 	}
 }
@@ -51,6 +67,7 @@ func configViewAction(_ context.Context, cmd *cli.Command) error {
 	}
 	fmt.Fprintf(os.Stdout, "config:         %s\n", cfg.Path())
 	fmt.Fprintf(os.Stdout, "token:          %s\n", redact(cfg.Token))
+	fmt.Fprintf(os.Stdout, "secret-store:   %s\n", cmp.Or(cfg.SecretStore, secretstore.File))
 	fmt.Fprintf(os.Stdout, "current-tenant: %s\n", orDash(cfg.CurrentTenant))
 	fmt.Fprintf(os.Stdout, "base-url:       %s\n", orDash(cfg.BaseURL))
 	fmt.Fprintf(os.Stdout, "tenants:        %v\n", cfg.Tenants)
@@ -66,11 +83,11 @@ func configSetTokenAction(_ context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	cfg.Token = token
+	cfg.SetToken(token)
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	fmt.Fprintf(os.Stderr, "token saved to %s\n", cfg.Path())
+	fmt.Fprintf(os.Stderr, "token saved to %s\n", cfg.SecretLocation())
 	return nil
 }
 
@@ -83,7 +100,7 @@ func configUseTenantAction(_ context.Context, cmd *cli.Command) error {
 	if err != nil {
 		return err
 	}
-	cfg.CurrentTenant = name
+	cfg.SetCurrentTenant(name)
 	cfg.AddTenant(name)
 	if err := cfg.Save(); err != nil {
 		return err
@@ -106,6 +123,22 @@ func configAddTenantAction(_ context.Context, cmd *cli.Command) error {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "added tenant %q\n", name)
+	return nil
+}
+
+func configUseStoreAction(_ context.Context, cmd *cli.Command) error {
+	name := cmd.Args().First()
+	if name == "" {
+		return fmt.Errorf("a store argument is required: %s", strings.Join(secretstore.Names(), ", "))
+	}
+	cfg, err := loadConfig(cmd)
+	if err != nil {
+		return err
+	}
+	if err := cfg.UseSecretStore(name); err != nil {
+		return err
+	}
+	fmt.Fprintf(os.Stderr, "credentials are now kept in %s\n", cfg.SecretLocation())
 	return nil
 }
 

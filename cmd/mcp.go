@@ -122,6 +122,7 @@ var mcpPolicy = map[string]mcpAccess{
 	"config set-token":  accessBlocked,
 	"config use-tenant": accessBlocked,
 	"config add-tenant": accessBlocked,
+	"config use-store":  accessBlocked,
 }
 
 // Flags that never come back on their own (a watch, a follow, a TUI) are

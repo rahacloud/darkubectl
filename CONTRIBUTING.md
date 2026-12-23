@@ -37,6 +37,7 @@ The tests do not need a Hamravesh account and do not use the network. To try a c
 | `internal/output` | Table, JSON and YAML output, and the colors of `describe`. |
 | `internal/tui` | The interactive Bubble Tea views. |
 | `internal/config` | The configuration file and the `DARKUBE_*` variables. |
+| `internal/secretstore` | The key stores of the operating system for the credentials. |
 | `internal/kube` | Reads Deployments through `kubectl` for `get orphans`. |
 | `internal/agentsetup` | The plan and the file edits of `agent setup`. |
 
@@ -63,7 +64,7 @@ Use the helpers that exist. Do not write the same flow again:
 - **A write is safe by default.** Each command that changes something shows the change, asks for confirmation, and accepts `-y`/`--yes` and `--dry-run`. After the write, read the object again and fail if the value is not there.
 - **Output.** Results go to stdout, and messages, prompts and warnings go to stderr. A command that lists something supports `-o json` and `-o yaml` through `internal/output`. Colors must stop when stdout is not a terminal.
 - **Errors tell the user what to do.** The API frequently answers with a bare 500 or with Persian text. If you know the cause, give the cause and the command that corrects it (see `explainCreateError`).
-- **Secrets.** Do not print or log a token, a password or the value of a secret variable unless the user asked for it with a flag. Do not write a secret to a file other than the configuration file (mode 0600). Do not add a secret field to a struct that `-o json` prints.
+- **Secrets.** Do not print or log a token, a password or the value of a secret variable unless the user asked for it with a flag. Do not write a secret to a file other than the configuration file (mode 0600), and save it through `internal/config`, which uses the secret store of the user. Do not add a secret field to a struct that `-o json` prints.
 - **Comments give the reason.** Much of this code is the result of an experiment with the API. If a line looks wrong but is correct, write why, and the date of the observation if the behavior of the API can change.
 - **Lint.** Correct the code before you disable a linter. For a false positive, use `//nolint:<linter> // reason` on that line. Do not disable a linter for the full project.
 - **Dependencies.** Do not add a dependency for something that the standard library does. Tests use only the standard `testing` package.

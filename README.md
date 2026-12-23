@@ -193,6 +193,22 @@ Config is stored at `~/.darkube/config.yaml` (override with `$DARKUBE_CONFIG`), 
 | Base URL | `--base-url` | `DARKUBE_BASE_URL` | `base-url`       |
 | Config   | `--config`   | `DARKUBE_CONFIG`   | —                |
 
+A value from the environment is never written to the config file.
+
+### Where the credentials are kept
+
+By default the API key, the refresh token and the tunnel credentials are plain text in the config file. `darkubectl config use-store` moves them to a key store of the operating system and leaves only the other settings in the file:
+
+```sh
+darkubectl config use-store keyring   # macOS Keychain, Linux desktop keyring, Windows Credential Manager
+darkubectl config use-store kernel    # a Linux server without a desktop
+darkubectl config use-store file      # back to the config file
+```
+
+`kernel` is the user keyring of the Linux kernel. It needs no passphrase and writes nothing to disk. The credentials survive a logout but not a reboot, so run `darkubectl login` (or `config set-token`) again after one; a tunnel credential comes back with `get env --show-secrets` on the tunnel app. A container usually blocks this keyring.
+
+No store protects the credentials from a program that runs as your user, or from root. The choice is saved as `secret-store` in the config file, and there is no environment variable for it.
+
 ## Usage
 
 ```sh
@@ -488,7 +504,7 @@ darkubectl tunnel connect 1433:mssql-dev.talaland-dev.svc:1433
 
 `REMOTEHOST` is resolved inside the cluster, so it is the in-cluster address — `describe app` reports it as `svc.internalAddress`. Forwarding to `localhost` is rejected, because it would resolve to the tunnel pod's own (empty) loopback and produce a tunnel that connects and then refuses everything.
 
-The credential is stored in the config file at creation, so `connect` needs no second lookup; `get env --show-secrets` on the tunnel app can recover it if the config is lost. `--auth` and `$DARKUBE_TUNNEL_AUTH` override it, which is what a CI job or a second machine wants.
+The credential is stored with your other credentials at creation, so `connect` needs no second lookup; `get env --show-secrets` on the tunnel app can recover it if it is lost. `--auth` and `$DARKUBE_TUNNEL_AUTH` override it, which is what a CI job or a second machine wants.
 
 The point of the tunnel is that it needs no cluster credentials at all. `kubectl port-forward` is the obvious alternative and often is not available: on Hamravesh it means an OIDC exec plugin and a browser login, and the RBAC a Darkube user is given is frequently read-only or absent — so the person who can deploy the app cannot necessarily reach it. Neither side of the tunnel installs anything: the server is an app, and the chisel client is linked into this binary. `--chisel-binary` runs an external one instead, for a different version or a patched build.
 

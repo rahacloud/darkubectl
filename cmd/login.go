@@ -93,10 +93,10 @@ func providedRefreshToken(cmd *cli.Command) (string, error) {
 }
 
 func storeRefresh(cfg *config.Config, refresh string) error {
-	cfg.RefreshToken = refresh
+	cfg.SetRefreshToken(refresh)
 	if err := cfg.Save(); err != nil {
 		return err
 	}
-	fmt.Fprintln(os.Stderr, "login successful; refresh token stored in", cfg.Path())
+	fmt.Fprintln(os.Stderr, "login successful; refresh token stored in", cfg.SecretLocation())
 	return nil
 }
