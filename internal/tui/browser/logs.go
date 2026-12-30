@@ -266,7 +266,7 @@ func (m *browser) handleLogsCopied(msg logCopyResult) tea.Model {
 func logClipboardText(entries []client.LogEntry, utc bool) string {
 	var result strings.Builder
 	for _, entry := range entries {
-		_, parts := formatLogPayload(dropRepeatedLeadingTimestamp(entry.Text, entry.Timestamp, utc))
+		_, parts := formatLogEntry(entry.Text, entry.Timestamp)
 		prefix := formatLogTimestamp(entry.Timestamp, utc) + "  "
 		for _, part := range parts {
 			for i, line := range strings.Split(part, "\n") {
@@ -527,7 +527,7 @@ func (m *browser) appendLogRequestError(lines []string) []string {
 
 func (m *browser) appendLogEntryLines(lines []string) []string {
 	for _, entry := range m.logEntries {
-		level, parts := formatLogPayload(dropRepeatedLeadingTimestamp(strings.ReplaceAll(entry.Text, "\r", ""), entry.Timestamp, m.logUTC))
+		level, parts := formatLogEntry(strings.ReplaceAll(entry.Text, "\r", ""), entry.Timestamp)
 		stamp := ansi.Truncate(formatLogTimestamp(entry.Timestamp, m.logUTC), logTimestampWidth, "…")
 		prefix := stamp + "  "
 		for n, part := range parts {
@@ -1136,39 +1136,45 @@ func (m *browser) handleLogSearchKey(msg tea.KeyPressMsg) {
 // "2026-11-20 12:54:02.115 +0000".
 var leadingLogTimestamp = regexp.MustCompile(
 	`^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?` +
-		`(?:\s*(Z|[+-]\d{2}:?\d{2}|UTC|GMT))?[ \t]+`,
+		`(?:[ \t]*(Z|[+-]\d{2}:?\d{2}|UTC|GMT))?[ \t]+`,
 )
 
-// dropRepeatedLeadingTimestamp removes the timestamp at the start of a plain
-// log line when the line already gets the platform timestamp and the line's own
-// timestamp names the same second, so the time is not shown twice. Lines whose
-// leading timestamp differs, and JSON or logfmt lines, are left unchanged.
-func dropRepeatedLeadingTimestamp(text, stamp string, utc bool) string {
+// formatLogEntry formats the text of a log entry and drops the timestamp at its
+// start when that repeats the platform timestamp. The format is chosen from the
+// original text, so a plain line stays plain, and keeps its number of rows, when
+// JSON or logfmt follows the timestamp.
+func formatLogEntry(text, stamp string) (string, []string) {
+	level, parts := formatLogPayload(text)
+	// A line that starts with a timestamp is neither JSON nor logfmt, so its
+	// first part starts with the same timestamp.
+	if length := repeatedTimestampLength(text, stamp); length > 0 {
+		parts[0] = parts[0][length:]
+	}
+	return level, parts
+}
+
+// repeatedTimestampLength returns the length of the timestamp at the start of a
+// log line, with the space after it, when it names the same second as the
+// platform timestamp, and 0 otherwise.
+func repeatedTimestampLength(text, stamp string) int {
 	match := leadingLogTimestamp.FindStringSubmatch(text)
 	if match == nil {
-		return text
+		return 0
 	}
 	platform, err := time.Parse(time.RFC3339Nano, stamp)
-	if err != nil {
-		return text
+	if err != nil || !leadingTimestampMatches(match[1]+" "+match[2], match[3], platform) {
+		return 0
 	}
-	wall := match[1] + " " + match[2]
-	if !leadingTimestampMatches(wall, match[3], platform, utc) {
-		return text
-	}
-	return text[len(match[0]):]
+	return len(match[0])
 }
 
 // leadingTimestampMatches reports whether the wall-clock time written at the
 // start of a log line, with an optional zone, names the same second as the
-// platform timestamp. Without a zone the line is compared with the platform
-// time as the pane displays it.
-func leadingTimestampMatches(wall, zone string, platform time.Time, utc bool) bool {
+// platform timestamp. Without a zone the line is compared in UTC, the usual zone
+// of a container, and in local time, whichever of them the pane displays.
+func leadingTimestampMatches(wall, zone string, platform time.Time) bool {
 	if zone == "" {
-		if utc {
-			return platform.UTC().Format("2006-01-02 15:04:05") == wall
-		}
-		return formatLocalWallTime(platform, "2006-01-02 15:04:05") == wall
+		return platform.UTC().Format(time.DateTime) == wall || formatLocalWallTime(platform, time.DateTime) == wall
 	}
 	if zone == "UTC" || zone == "GMT" {
 		zone = "Z"
