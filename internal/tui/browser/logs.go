@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"image/color"
 	"net/http"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -265,7 +266,7 @@ func (m *browser) handleLogsCopied(msg logCopyResult) tea.Model {
 func logClipboardText(entries []client.LogEntry, utc bool) string {
 	var result strings.Builder
 	for _, entry := range entries {
-		_, parts := formatLogPayload(entry.Text)
+		_, parts := formatLogPayload(dropRepeatedLeadingTimestamp(entry.Text, entry.Timestamp, utc))
 		prefix := formatLogTimestamp(entry.Timestamp, utc) + "  "
 		for _, part := range parts {
 			for i, line := range strings.Split(part, "\n") {
@@ -526,7 +527,7 @@ func (m *browser) appendLogRequestError(lines []string) []string {
 
 func (m *browser) appendLogEntryLines(lines []string) []string {
 	for _, entry := range m.logEntries {
-		level, parts := formatLogPayload(strings.ReplaceAll(entry.Text, "\r", ""))
+		level, parts := formatLogPayload(dropRepeatedLeadingTimestamp(strings.ReplaceAll(entry.Text, "\r", ""), entry.Timestamp, m.logUTC))
 		stamp := ansi.Truncate(formatLogTimestamp(entry.Timestamp, m.logUTC), logTimestampWidth, "…")
 		prefix := stamp + "  "
 		for n, part := range parts {
@@ -1128,4 +1129,53 @@ func (m *browser) handleLogSearchKey(msg tea.KeyPressMsg) {
 			m.logSearch += safeText(msg.Text)
 		}
 	}
+}
+
+// leadingLogTimestamp matches a timestamp an application wrote at the start of
+// a log line, such as "2026-11-20 12:54:02,115", "2026-11-20T12:54:02.115Z" or
+// "2026-11-20 12:54:02.115 +0000".
+var leadingLogTimestamp = regexp.MustCompile(
+	`^(\d{4}-\d{2}-\d{2})[T ](\d{2}:\d{2}:\d{2})(?:[.,]\d+)?` +
+		`(?:\s*(Z|[+-]\d{2}:?\d{2}|UTC|GMT))?[ \t]+`,
+)
+
+// dropRepeatedLeadingTimestamp removes the timestamp at the start of a plain
+// log line when the line already gets the platform timestamp and the line's own
+// timestamp names the same second, so the time is not shown twice. Lines whose
+// leading timestamp differs, and JSON or logfmt lines, are left unchanged.
+func dropRepeatedLeadingTimestamp(text, stamp string, utc bool) string {
+	match := leadingLogTimestamp.FindStringSubmatch(text)
+	if match == nil {
+		return text
+	}
+	platform, err := time.Parse(time.RFC3339Nano, stamp)
+	if err != nil {
+		return text
+	}
+	wall := match[1] + " " + match[2]
+	if !leadingTimestampMatches(wall, match[3], platform, utc) {
+		return text
+	}
+	return text[len(match[0]):]
+}
+
+// leadingTimestampMatches reports whether the wall-clock time written at the
+// start of a log line, with an optional zone, names the same second as the
+// platform timestamp. Without a zone the line is compared with the platform
+// time as the pane displays it.
+func leadingTimestampMatches(wall, zone string, platform time.Time, utc bool) bool {
+	if zone == "" {
+		if utc {
+			return platform.UTC().Format("2006-01-02 15:04:05") == wall
+		}
+		return formatLocalWallTime(platform, "2006-01-02 15:04:05") == wall
+	}
+	if zone == "UTC" || zone == "GMT" {
+		zone = "Z"
+	}
+	if len(zone) == 5 && (zone[0] == '+' || zone[0] == '-') {
+		zone = zone[:3] + ":" + zone[3:]
+	}
+	lineTime, err := time.Parse(time.RFC3339, wall[:10]+"T"+wall[11:]+zone)
+	return err == nil && lineTime.Unix() == platform.Unix()
 }
