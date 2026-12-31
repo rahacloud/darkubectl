@@ -35,10 +35,13 @@ const (
 	// cpOperands is SRC and DEST.
 	cpOperands = 2
 
-	// Modes for what a copy creates locally: the user's own files, readable
-	// the way anything else they make is.
-	cpFileMode fs.FileMode = 0o644
-	cpDirMode  fs.FileMode = 0o755
+	// Modes for what a copy creates locally. A copy can be a database dump or
+	// a secret, so other users of the machine cannot read it.
+	cpFileMode fs.FileMode = 0o600
+	cpDirMode  fs.FileMode = 0o750
+	// cpOwnerBits is what a file of a copied directory keeps of its mode in
+	// the pod: the owner's bits, so that a script stays executable.
+	cpOwnerBits fs.FileMode = 0o700
 )
 
 var (
@@ -204,7 +207,7 @@ func copyFromPod(ctx context.Context, sess *wsexec.Session, remote, local string
 	if info, statErr := os.Stat(local); statErr == nil && info.IsDir() {
 		local = filepath.Join(local, path.Base(remote))
 	}
-	if err := os.WriteFile(local, data, cpFileMode); err != nil { //nolint:gosec // the user's own file, readable like any other
+	if err := os.WriteFile(local, data, cpFileMode); err != nil {
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied %s -> %s (%d bytes)\n", remote, local, len(data))
@@ -336,7 +339,7 @@ var errTarEscape = errors.New("archive entry escapes the destination directory")
 // untarInto extracts an archive into dir, creating it. Entries that would
 // escape dir are refused rather than trusted: the archive comes from a pod.
 func untarInto(data []byte, dir string) error {
-	if err := os.MkdirAll(dir, cpDirMode); err != nil { //nolint:gosec // the user's own directory
+	if err := os.MkdirAll(dir, cpDirMode); err != nil {
 		return err
 	}
 	root, err := filepath.Abs(dir)
@@ -358,11 +361,11 @@ func untarInto(data []byte, dir string) error {
 		}
 		switch hdr.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, cpDirMode); err != nil { //nolint:gosec // the user's own directory
+			if err := os.MkdirAll(target, cpDirMode); err != nil {
 				return err
 			}
 		case tar.TypeReg:
-			if err := writeTarFile(tr, target, hdr.FileInfo().Mode().Perm()); err != nil {
+			if err := writeTarFile(tr, target, hdr.FileInfo().Mode().Perm()&cpOwnerBits); err != nil {
 				return err
 			}
 		default:
@@ -373,7 +376,7 @@ func untarInto(data []byte, dir string) error {
 }
 
 func writeTarFile(r io.Reader, target string, mode fs.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(target), cpDirMode); err != nil { //nolint:gosec // the user's own directory
+	if err := os.MkdirAll(filepath.Dir(target), cpDirMode); err != nil {
 		return err
 	}
 	f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode) //nolint:gosec // inside the destination
