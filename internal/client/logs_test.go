@@ -20,6 +20,7 @@ func TestAppLogsOrdersEntriesAndBuildsWindow(t *testing.T) {
 	var gotQuery, gotPath string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		gotPath, gotQuery = r.URL.Path, r.URL.RawQuery
+		//nolint:errchkjson // a test server; the client under test fails on a bad body
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			// Deliberately out of order.
 			"logs": map[string]string{

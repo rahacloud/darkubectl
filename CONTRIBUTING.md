@@ -13,7 +13,7 @@ This guide tells you how to write a change that we can merge quickly. [`README.m
 
 ## Setup
 
-You need the Go version in `go.mod` and [`golangci-lint`](https://golangci-lint.run) v2 (CI uses v2.14.0).
+You need the Go version in `go.mod` and [`golangci-lint`](https://golangci-lint.run) v2 (CI uses v2.16.0).
 
 The recipes are in the `justfile`; [`just`](https://github.com/casey/just) is optional, and each recipe is one plain command that you can run by hand.
 

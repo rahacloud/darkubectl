@@ -32,7 +32,7 @@ clean:
 fmt:
     gofmt -w .
 
-# run golangci-lint (CI uses v2.14.0)
+# run golangci-lint (CI uses v2.16.0)
 [group('quality')]
 lint:
     golangci-lint run ./...

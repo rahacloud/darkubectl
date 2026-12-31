@@ -204,7 +204,7 @@ func copyFromPod(ctx context.Context, sess *wsexec.Session, remote, local string
 	if info, statErr := os.Stat(local); statErr == nil && info.IsDir() {
 		local = filepath.Join(local, path.Base(remote))
 	}
-	if err := os.WriteFile(local, data, cpFileMode); err != nil {
+	if err := os.WriteFile(local, data, cpFileMode); err != nil { //nolint:gosec // the user's own file, readable like any other
 		return err
 	}
 	fmt.Fprintf(os.Stderr, "copied %s -> %s (%d bytes)\n", remote, local, len(data))
@@ -336,7 +336,7 @@ var errTarEscape = errors.New("archive entry escapes the destination directory")
 // untarInto extracts an archive into dir, creating it. Entries that would
 // escape dir are refused rather than trusted: the archive comes from a pod.
 func untarInto(data []byte, dir string) error {
-	if err := os.MkdirAll(dir, cpDirMode); err != nil {
+	if err := os.MkdirAll(dir, cpDirMode); err != nil { //nolint:gosec // the user's own directory
 		return err
 	}
 	root, err := filepath.Abs(dir)
@@ -358,7 +358,7 @@ func untarInto(data []byte, dir string) error {
 		}
 		switch hdr.Typeflag {
 		case tar.TypeDir:
-			if err := os.MkdirAll(target, cpDirMode); err != nil {
+			if err := os.MkdirAll(target, cpDirMode); err != nil { //nolint:gosec // the user's own directory
 				return err
 			}
 		case tar.TypeReg:
@@ -373,7 +373,7 @@ func untarInto(data []byte, dir string) error {
 }
 
 func writeTarFile(r io.Reader, target string, mode fs.FileMode) error {
-	if err := os.MkdirAll(filepath.Dir(target), cpDirMode); err != nil {
+	if err := os.MkdirAll(filepath.Dir(target), cpDirMode); err != nil { //nolint:gosec // the user's own directory
 		return err
 	}
 	f, err := os.OpenFile(target, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, mode) //nolint:gosec // inside the destination
