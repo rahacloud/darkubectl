@@ -123,6 +123,7 @@ func (f *fakeWhitelist) serve(t *testing.T) *httptest.Server {
 			_ = json.Unmarshal(data, &body)
 			f.ranges = body["source_ranges"]
 		}
+		//nolint:errchkjson // a test server; the client under test fails on a bad body
 		_ = json.NewEncoder(w).Encode(map[string]any{"source_ranges": f.ranges, "synced_at": time.Now().Format(time.RFC3339)})
 	}))
 }
