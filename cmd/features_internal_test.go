@@ -716,6 +716,32 @@ func TestTarRoundTrip(t *testing.T) {
 	}
 }
 
+// A copy can hold secrets, so nothing in it is open to other users, whatever
+// its mode was in the pod.
+func TestUntarKeepsCopiesPrivate(t *testing.T) {
+	t.Parallel()
+
+	var buf bytes.Buffer
+	tw := tar.NewWriter(&buf)
+	_ = tw.WriteHeader(&tar.Header{Name: "sub/run.sh", Mode: 0o755, Size: 1, Typeflag: tar.TypeReg})
+	_, _ = tw.Write([]byte("x"))
+	_ = tw.Close()
+
+	dir := filepath.Join(t.TempDir(), "out")
+	if err := untarInto(buf.Bytes(), dir); err != nil {
+		t.Fatal(err)
+	}
+	for rel, want := range map[string]os.FileMode{"": 0o750, "sub": 0o750, "sub/run.sh": 0o700} {
+		info, err := os.Stat(filepath.Join(dir, rel))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := info.Mode().Perm(); got != want {
+			t.Errorf("mode of %q = %o, want %o", rel, got, want)
+		}
+	}
+}
+
 // The archive comes from a pod; an entry climbing out of the destination is
 // refused, not written.
 func TestUntarRefusesEscapes(t *testing.T) {

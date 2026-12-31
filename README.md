@@ -395,7 +395,7 @@ darkubectl get pods <name> -o wide        # plus the containers and why they las
 darkubectl get pods <name> -w             # a line per change, like kubectl get pods -w
 darkubectl exec app <name> -- ls -la      # run a command in a pod
 darkubectl cp ./site <name>:/usr/share/nginx/html   # files or directories, either way
-darkubectl cp <name>:/var/lib/app/dump.sql ./
+darkubectl cp <name>:/var/lib/app/dump.sql ./   # a copy from a pod is private to your user
 darkubectl terminal app <name>            # interactive shell (auto-detects the pod; alias: shell)
 darkubectl terminal app <name> --pod <p> -c <container>
 ```
